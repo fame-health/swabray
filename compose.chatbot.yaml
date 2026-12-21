@@ -1,0 +1,45 @@
+x-app: &app
+    image: sewabray:chatbot
+    build:
+        context: .
+        dockerfile: Dockerfile
+    env_file:
+        - .env
+    environment:
+        APP_ENV: production
+        APP_DEBUG: 'false'
+        INERTIA_SSR: 'false'
+        QUEUE_CONNECTION: database
+        CACHE_STORE: database
+        SESSION_DRIVER: database
+
+services:
+    migrate:
+        <<: *app
+        command: ['migrate', '--force']
+        restart: 'no'
+
+    web:
+        <<: *app
+        restart: unless-stopped
+        depends_on:
+            migrate:
+                condition: service_completed_successfully
+        expose:
+            - '8000'
+
+    worker:
+        <<: *app
+        command: ['queue:work']
+        restart: unless-stopped
+        depends_on:
+            migrate:
+                condition: service_completed_successfully
+
+    scheduler:
+        <<: *app
+        command: ['schedule:work']
+        restart: unless-stopped
+        depends_on:
+            migrate:
+                condition: service_completed_successfully

@@ -1,0 +1,45 @@
+@import 'tailwindcss';
+
+@source '../js';
+
+@source not '../../src';
+@source not '../../storage';
+@source not '../../target';
+
+@theme {
+    --font-sans:
+        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+    --color-night: #121310;
+    --color-panel: #1b1d18;
+    --color-line: #30332a;
+    --color-muted: #a2a597;
+    --color-lime: #d3fa55;
+}
+
+@layer base {
+    html {
+        color-scheme: dark;
+    }
+
+    body {
+        background: var(--color-night);
+        color: #f5f6ef;
+    }
+
+    button:not(:disabled),
+    select {
+        cursor: pointer;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--color-lime);
+        outline-offset: 3px;
+    }
+
+    ::selection {
+        background: var(--color-lime);
+        color: var(--color-night);
+    }
+}
