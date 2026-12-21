@@ -1,0 +1,32 @@
+name: Withdraw unintended public build
+
+on:
+    push:
+        branches: [main]
+        paths: ['.github/workflows/withdraw.yml']
+
+permissions:
+    contents: read
+    packages: write
+
+jobs:
+    withdraw:
+        if: github.repository == 'fame-health/swabray'
+        runs-on: ubuntu-latest
+        steps:
+            - name: Remove only the newly published public SewaBray package
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  set -euo pipefail
+                  api='/users/fame-health/packages/container/swabray'
+                  gh api "$api" > package.json
+                  jq -e '.name == "swabray" and .visibility == "public" and
+                    (.owner.login | ascii_downcase) == "fame-health" and
+                    .created_at >= "2026-12-21T17:07:00Z" and .created_at < "2026-12-21T17:09:00Z"' package.json
+                  gh api "$api/versions?per_page=100" > versions.json
+                  jq -e 'length > 0 and length < 100 and
+                    (map(.metadata.container.tags[]) == ["cb3c2907f38faffb084238a7d3aea685dfccfeb1"]) and
+                    any(.name == "undefined") and
+                    all(.created_at >= "2026-12-21T17:07:00Z" and .created_at < "2026-12-21T17:09:00Z")' versions.json
+                  gh api --method DELETE "$api"

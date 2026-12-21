@@ -81,7 +81,7 @@ jobs:
     image:
         name: Build and publish private image
         needs: [rust, frontend]
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.SEWABRAY_PRIVATE_PACKAGE_READY == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 45
         permissions:
@@ -97,6 +97,14 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
+
+            - name: Require an existing private package before publishing application code
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  set -euo pipefail
+                  gh api /users/fame-health/packages/container/swabray \
+                    | jq -e '.visibility == "private"' >/dev/null
 
             - name: Build the production Dockerfile
               run: |
