@@ -1,53 +1,39 @@
-name: Check private registry
+name: Verify Romi registry permissions
 on:
   push:
     branches: ['codex/romi-ghcr-bootstrap-1863536']
     paths: ['.github/workflows/romi-registry-check.yml']
-
 permissions:
   contents: read
   packages: write
-
 jobs:
-  registry:
+  verify:
     if: github.repository == 'fame-health/swabray' && github.actor == 'fame-health'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 4
     steps:
-      - name: Check for a private package or initialize it with an empty marker
+      - name: Require private Romi package and confirm access to the marker
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
         run: |
           set -euo pipefail
-          url=https://api.github.com/users/fame-health/packages/container/swabray
-          image=ghcr.io/fame-health/swabray
-          metadata() {
-            curl --max-time 20 -sS -o "$RUNNER_TEMP/package.json" -w '%{http_code}' \
-              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$url"
-          }
-          code=$(metadata)
-          if [ "$code" = 404 ]; then
-            printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-            trap 'docker logout ghcr.io' EXIT
-            marker="$image:registry-check-$GITHUB_RUN_ID"
-            printf 'FROM scratch\nLABEL purpose="registry-check"\n' | docker build --tag "$marker" -
-            docker push "$marker"
-            for n in 1 2 3 4 5; do
-              sleep 3
-              code=$(metadata)
-              if [ "$code" = 200 ]; then break; fi
-            done
-          fi
-          echo "Package metadata HTTP $code"
-          test "$code" = 200
-          jq '{name, visibility}' "$RUNNER_TEMP/package.json"
-          jq -e '.name == "swabray" and .visibility == "private" and (.owner.login | ascii_downcase) == "fame-health"' "$RUNNER_TEMP/package.json" >/dev/null
-      - name: Require anonymous access to be denied
-        shell: bash
-        run: |
-          set -euo pipefail
-          status=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' \
-            'https://ghcr.io/token?service=ghcr.io&scope=repository:fame-health/swabray:pull')
-          echo "Anonymous access HTTP $status"
+          gh api /users/fame-health/packages/container/romi | jq -e '.visibility == "private" and .name == "romi" and (.owner.login | ascii_downcase) == "fame-health"' >/dev/null
+          status=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' 'https://ghcr.io/token?service=ghcr.io&scope=repository:fame-health/romi:pull')
           case "$status" in 401|403) ;; *) exit 1 ;; esac
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker manifest inspect ghcr.io/fame-health/romi:registry-check-50870085892 >/dev/null
+  cleanup:
+    if: github.repository == 'fame-health/swabray' && github.actor == 'fame-health'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Remove only the unused public test marker from run 50869580978
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          api='/users/fame-health/packages/container/swabray'
+          gh api "$api" | jq -e '.name == "swabray" and .visibility == "public" and (.owner.login | ascii_downcase) == "fame-health" and .version_count == 1 and .created_at >= "2026-12-21T18:28:50Z" and .created_at < "2026-12-21T18:29:20Z"' >/dev/null
+          gh api "$api/versions?per_page=2" | jq -e 'length == 1 and .[0].metadata.container.tags == ["registry-check-50869580978"] and .[0].name == "sha256:ea90ad77ccdc52d0de3e75ad1e21f4b8173b0980ca2b3e0d786e7a405c4ef11c"' >/dev/null
+          gh api --method DELETE "$api"
