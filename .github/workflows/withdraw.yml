@@ -27,6 +27,9 @@ jobs:
                   gh api "$api/versions?per_page=100" > versions.json
                   jq -e 'length > 0 and length < 100 and
                     (map(.metadata.container.tags[]) == ["cb3c2907f38faffb084238a7d3aea685dfccfeb1"]) and
-                    any(.name == "undefined") and
+                    any(.name == "sha256:6173ccfe463af58e1df5f09f73160fcdc0f0b293ae3488ef970966b52c7b7edc" and .id == 1814864969) and
+                    all(.name == "sha256:6173ccfe463af58e1df5f09f73160fcdc0f0b293ae3488ef970966b52c7b7edc" or
+                        .name == "sha256:65f37ea11dc4974b5b239afa44b2c8af5e04facf3ba738e8d779d24b794b77b9" or
+                        .name == "sha256:fe9c9677aae7b7fb0aaacb44edf159e089e83d9a81022093f4e0e9e3de3aa3b0") and
                     all(.created_at >= "2026-12-21T17:07:00Z" and .created_at < "2026-12-21T17:09:00Z")' versions.json
                   gh api --method DELETE "$api"
