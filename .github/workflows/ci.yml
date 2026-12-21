@@ -77,3 +77,69 @@ jobs:
 
             - name: Build assets
               run: npm run build
+
+    image:
+        name: Build and publish private image
+        needs: [rust, frontend]
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        permissions:
+            contents: read
+            packages: write
+        concurrency:
+            group: production-image
+            cancel-in-progress: true
+        env:
+            IMAGE: ghcr.io/fame-health/swabray
+
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Build the production Dockerfile
+              run: |
+                  docker build --pull --platform linux/amd64 \
+                    --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+                    --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+                    --tag "$IMAGE:$GITHUB_SHA" .
+
+            - name: Verify binary and frontend assets
+              run: |
+                  docker run --rm --network none --entrypoint /bin/sh "$IMAGE:$GITHUB_SHA" -ec '
+                    test "$(id -u)" = 10001
+                    test -x /app/SEWABRAY
+                    test -s /app/public/build/manifest.json
+                    test -s /app/resources/views/app.html
+                    test -w /app/storage
+                    test ! -e /app/.env
+                    ldd /app/SEWABRAY > /tmp/libraries
+                    if grep -q "not found" /tmp/libraries; then cat /tmp/libraries; exit 1; fi
+                  '
+
+            - name: Sign in to GitHub Container Registry
+              uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+
+            - name: Publish commit and main tags
+              run: |
+                  # Require GHCR to deny anonymous pulls, including on later releases.
+                  check_private() {
+                    status=$(curl -sS --max-time 20 --retry 2 -o /dev/null -w '%{http_code}' \
+                      'https://ghcr.io/token?service=ghcr.io&scope=repository:fame-health/swabray:pull')
+                    case "$status" in
+                      401|403) return 0 ;;
+                      *) echo "Cannot confirm private access (HTTP $status)"; return 1 ;;
+                    esac
+                  }
+                  check_private
+                  docker push "$IMAGE:$GITHUB_SHA"
+                  check_private
+                  docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:main"
+                  docker push "$IMAGE:main"
+                  docker manifest inspect "$IMAGE:main" >/dev/null
+                  echo "Verified private image $IMAGE:main" >> "$GITHUB_STEP_SUMMARY"

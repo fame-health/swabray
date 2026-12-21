@@ -364,7 +364,7 @@ async fn admins_can_add_categorized_inventory_and_hide_it_from_the_catalog(app: 
         .unwrap();
     assert_eq!(product.branch_id, branch.id);
     assert_eq!(product.category_id, category.id);
-    app.patch(&format!("/inventory/{}", product.id))
+    app.patch(format!("/inventory/{}", product.id))
         .acting_as(&admin)
         .json(json!({ "stock": 2, "price": 85000, "maintenance": false, "active": false }))
         .await
