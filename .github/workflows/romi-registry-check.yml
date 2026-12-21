@@ -1,0 +1,53 @@
+name: Check private registry
+on:
+  push:
+    branches: ['codex/romi-ghcr-bootstrap-1863536']
+    paths: ['.github/workflows/romi-registry-check.yml']
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  registry:
+    if: github.repository == 'fame-health/swabray' && github.actor == 'fame-health'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check for a private package or initialize it with an empty marker
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          url=https://api.github.com/users/fame-health/packages/container/swabray
+          image=ghcr.io/fame-health/swabray
+          metadata() {
+            curl --max-time 20 -sS -o "$RUNNER_TEMP/package.json" -w '%{http_code}' \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$url"
+          }
+          code=$(metadata)
+          if [ "$code" = 404 ]; then
+            printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+            trap 'docker logout ghcr.io' EXIT
+            marker="$image:registry-check-$GITHUB_RUN_ID"
+            printf 'FROM scratch\nLABEL purpose="registry-check"\n' | docker build --tag "$marker" -
+            docker push "$marker"
+            for n in 1 2 3 4 5; do
+              sleep 3
+              code=$(metadata)
+              if [ "$code" = 200 ]; then break; fi
+            done
+          fi
+          echo "Package metadata HTTP $code"
+          test "$code" = 200
+          jq '{name, visibility}' "$RUNNER_TEMP/package.json"
+          jq -e '.name == "swabray" and .visibility == "private" and (.owner.login | ascii_downcase) == "fame-health"' "$RUNNER_TEMP/package.json" >/dev/null
+      - name: Require anonymous access to be denied
+        shell: bash
+        run: |
+          set -euo pipefail
+          status=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' \
+            'https://ghcr.io/token?service=ghcr.io&scope=repository:fame-health/swabray:pull')
+          echo "Anonymous access HTTP $status"
+          case "$status" in 401|403) ;; *) exit 1 ;; esac
