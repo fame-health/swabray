@@ -1,4 +1,4 @@
-use laravel::auth::{Authenticatable, RememberToken};
+use laravel::auth::{Authenticatable, RememberToken, policy};
 use laravel::hash::PasswordHash;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
@@ -20,6 +20,15 @@ pub struct User {
     pub remember_token: Option<RememberToken>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+}
+
+pub struct UserPolicy;
+
+#[policy]
+impl UserPolicy {
+    pub fn create(actor: &User) -> bool {
+        actor.manages_rentals()
+    }
 }
 
 #[factory(User)]

@@ -29,9 +29,12 @@ pub async fn create() -> Page {
 }
 
 pub async fn store(auth: Auth<User>, Valid(input): Valid<Login>) -> laravel::Result<Redirect> {
-    auth.attempt(&input.email, &input.password).await?;
+    let user = auth.attempt(&input.email, &input.password).await?;
     if input.return_to_catalog {
         return Ok(super::welcome::catalog_redirect(input.catalog_date.as_deref()));
+    }
+    if user.manages_rentals() {
+        return Ok(Redirect::to("/dashboard"));
     }
     Ok(Redirect::intended(super::dashboard::show, ()))
 }

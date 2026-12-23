@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     accounts, booking_settings, bookings, branch_locations, chat, chat_admin, chat_knowledge, dashboard, finance,
     finance_expenses, finance_payments, rental_cash, rental_handovers, rental_inventory, rental_invoices,
-    rental_late_fee_receipts, rental_payments, rental_qris, rental_reviews, rental_vouchers, sessions, welcome,
+    rental_late_fee_receipts, rental_payments, rental_qris, rental_reviews, rental_vouchers, sessions, users, welcome,
 };
 use crate::http::handlers::{
     rental_center, rental_changes, rental_members, rental_offers, rental_units, rental_vendors, rental_waitlist,
@@ -45,6 +45,7 @@ pub fn routes(route: &mut Router) {
         route.patch("/bookings/{id}/changes", rental_changes::update);
         route.post("/rental/contact", rental_members::store);
         route.patch("/rental/members/{id}", rental_members::update);
+        route.post("/admin/users", users::store);
         route.post("/rental/waitlist", rental_waitlist::store);
         route.delete("/rental/waitlist/{id}", rental_waitlist::destroy);
         route.post("/rental/vendors", rental_vendors::store);

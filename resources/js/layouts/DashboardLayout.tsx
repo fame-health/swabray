@@ -11,6 +11,7 @@ export type DashboardSection =
     | 'Finance'
     | 'Inventaris'
     | 'Cabang'
+    | 'Manajemen User'
     | 'Pengaturan'
     | 'AI Chatbot'
     | 'Pusat rental'
@@ -41,6 +42,7 @@ const dashboardItems: DashboardNavItem[] = [
     { name: 'Finance', icon: 'card', href: '/admin/finance' },
     { name: 'Inventaris', icon: 'logo' },
     { name: 'Cabang', icon: 'pin' },
+    { name: 'Manajemen User', icon: 'user', mobileLabel: 'User', href: '/rental?tab=akun' },
     { name: 'Pengaturan', icon: 'settings', mobileLabel: 'Setelan', href: '/admin/settings' },
     { name: 'AI Chatbot', icon: 'chat', mobileLabel: 'Chatbot', href: '/admin/chatbot' },
     { name: 'Log aktivitas', icon: 'shield', mobileLabel: 'Log' },
@@ -52,8 +54,7 @@ export function dashboardNavigation(role: Role) {
     return dashboardItems
         .filter(
             ({ name }) =>
-                ((name !== 'Finance' && name !== 'Inventaris' && name !== 'Pengaturan' && name !== 'AI Chatbot') ||
-                    manager) &&
+                (manager || !['Finance', 'Inventaris', 'Manajemen User', 'Pengaturan', 'AI Chatbot'].includes(name)) &&
                 (name !== 'Daftar Produk' || customer) &&
                 (name !== 'Cabang' || !customer) &&
                 (name !== 'Log aktivitas' || role === 'super_admin'),

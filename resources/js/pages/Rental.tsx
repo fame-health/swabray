@@ -89,25 +89,30 @@ function Navigation({ tab, admin, pending }: { tab: RentalTab; admin: boolean; p
 export default function Rental({ account, branches, categories, data, tab }: RentalProps) {
     const admin = account.role === 'admin' || account.role === 'super_admin';
     const staff = account.role === 'staff';
+    const managingUsers = admin && tab === 'akun';
+    const title = managingUsers ? 'Manajemen User' : 'Pusat rental';
     return (
         <>
-            <Head title={labels[tab] + ' · Pusat rental | SewaBray'} />
+            <Head title={managingUsers ? 'Manajemen User | SewaBray' : labels[tab] + ' · Pusat rental | SewaBray'} />
             <DashboardLayout
                 accountName={account.name}
                 roleLabel={roleLabels[account.role]}
-                section="Pusat rental"
+                section={title}
                 navigation={dashboardNavigation(account.role)}
                 onNavigate={(s) => {
-                    if (s === 'Pusat rental') router.visit('/rental');
+                    if (s === 'Manajemen User') router.visit(tabUrl('akun'));
+                    else if (s === 'Pusat rental') router.visit('/rental');
                     else router.visit('/dashboard?section=' + encodeURIComponent(s));
                 }}
-                title="Pusat rental"
+                title={title}
                 description={
-                    admin
-                        ? 'Pantau kinerja cabang dan kelola kegiatan sewa.'
-                        : staff
-                          ? 'Pindai QR booking atau unit untuk memeriksa serah terima.'
-                          : 'Cek poin, pengingat, dan perkembangan sewa kamu.'
+                    managingUsers
+                        ? 'Buat akun, atur peran, dan tentukan cabang tempat staf bekerja.'
+                        : admin
+                          ? 'Pantau kinerja cabang dan kelola kegiatan sewa.'
+                          : staff
+                            ? 'Pindai QR booking atau unit untuk memeriksa serah terima.'
+                            : 'Cek poin, pengingat, dan perkembangan sewa kamu.'
                 }
                 compactMobile
             >
@@ -118,7 +123,7 @@ export default function Rental({ account, branches, categories, data, tab }: Ren
                 {tab === 'tunggu' && <Waitlist data={data} />}
                 {tab === 'unit' && <UnitList units={data.units} admin={admin} />}
                 {tab === 'harga' && <Offers branches={branches} data={data} />}
-                {tab === 'akun' && <Members account={account} branches={branches} data={data} />}
+                {managingUsers && <Members account={account} branches={branches} data={data} />}
                 {tab === 'mitra' && <Vendors admin={admin} branches={branches} categories={categories} data={data} />}
                 {tab === 'aktivitas' && <Activity data={data} />}
             </DashboardLayout>

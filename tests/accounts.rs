@@ -1,4 +1,5 @@
 ﻿use app::models::User;
+use laravel::model::update;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
@@ -44,6 +45,58 @@ async fn login_accepts_an_existing_password_without_the_registration_requirement
         .json(json!({ "email": user.email, "password": "password" }))
         .await
         .assert_redirect_to("/dashboard");
+}
+
+#[laravel::test]
+async fn admin_login_opens_the_dashboard_with_the_new_session(app: Application) -> laravel::Result<()> {
+    let mut admin = User::factory().create().await?;
+    update!(admin { role: "admin" }).await?;
+
+    let guest = app.get("/admin/settings").await;
+    guest.assert_redirect_to("/login").assert_header("location", "/login");
+
+    let login = app
+        .post("/login")
+        .with_cookies_from(&guest)
+        .from("/login")
+        .header("x-inertia", "true")
+        .form([("email", admin.email.as_str()), ("password", "password")])
+        .await;
+    login
+        .assert_authenticated_as(&admin)
+        .assert_redirect_to("/dashboard")
+        .assert_header("location", "/dashboard");
+
+    app.get("/dashboard")
+        .with_cookies_from(&login)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Dashboard")
+        .equals("account.role", "admin");
+
+    app.get("/login")
+        .with_cookies_from(&login)
+        .await
+        .assert_header("location", "/dashboard");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn invalid_login_stays_on_the_login_page(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    app.post("/login")
+        .from("/login")
+        .header("x-inertia", "true")
+        .form([("email", user.email.as_str()), ("password", "incorrect")])
+        .await
+        .assert_guest()
+        .assert_header("location", "/login")
+        .assert_redirect_back_with_errors(&["email"]);
+
+    Ok(())
 }
 
 #[laravel::test]

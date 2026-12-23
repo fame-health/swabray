@@ -27,4 +27,5 @@ pub mod rental_vendors;
 pub mod rental_vouchers;
 pub mod rental_waitlist;
 pub mod sessions;
+pub mod users;
 pub mod welcome;

@@ -168,6 +168,140 @@ async fn calendar_uses_full_interval_and_notifies_waitlist(app: Application) -> 
     Ok(())
 }
 
+fn new_account(role: &str) -> serde_json::Value {
+    json!({
+        "name": "Dina",
+        "email": "Dina@example.test",
+        "password": "SewaBray1!",
+        "password_confirmation": "SewaBray1!",
+        "role": role,
+    })
+}
+
+#[laravel::test]
+async fn admin_creates_branch_staff_without_switching_accounts(app: Application) -> laravel::Result<()> {
+    let admin = admin().await?;
+    let branch = product("ruang").await?.branch_id;
+    let mut input = new_account("staff");
+    input["branch"] = json!(branch);
+
+    let login = app
+        .post("/login")
+        .form([("email", admin.email.as_str()), ("password", "password")])
+        .await;
+    login.assert_authenticated_as(&admin);
+
+    app.post("/admin/users")
+        .with_cookies_from(&login)
+        .from("/rental?tab=akun")
+        .form([
+            ("name", "Dina"),
+            ("email", "Dina@example.test"),
+            ("password", "SewaBray1!"),
+            ("password_confirmation", "SewaBray1!"),
+            ("role", "staff"),
+            ("branch", &branch.to_string()),
+        ])
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .equals("account.role", "admin")
+        .equals("tab", "akun")
+        .equals("data.members.0.email", "dina@example.test")
+        .equals("data.members.0.role", "staff")
+        .equals("data.members.0.staff_branch_id", branch)
+        .missing("data.members.0.password");
+    app.assert_database_has(
+        "rental_activity",
+        json!({"actor_id":admin.id,"label":"Akun Dina dibuat · staff"}),
+    )
+    .await;
+
+    app.post("/login")
+        .form([("email", "dina@example.test"), ("password", "SewaBray1!")])
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .component("Dashboard")
+        .equals("account.role", "staff");
+
+    app.post("/admin/users")
+        .acting_as(&admin)
+        .json(input)
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["email"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn account_creation_checks_permissions_and_limits_admin_roles(app: Application) -> laravel::Result<()> {
+    let mut actor = User::factory().create().await?;
+    app.post("/admin/users").await.assert_redirect_to("/login");
+    for role in ["customer", "staff"] {
+        update!(actor { role: role }).await?;
+        app.post("/admin/users")
+            .acting_as(&actor)
+            .json(new_account("customer"))
+            .await
+            .assert_forbidden();
+    }
+    update!(actor { role: "admin" }).await?;
+    app.post("/admin/users")
+        .acting_as(&actor)
+        .json(new_account("admin"))
+        .await
+        .assert_forbidden();
+    update!(actor { role: "super_admin" }).await?;
+    app.post("/admin/users")
+        .acting_as(&actor)
+        .json(new_account("super_admin"))
+        .await
+        .assert_invalid(&["role"]);
+    app.post("/admin/users")
+        .acting_as(&actor)
+        .json(new_account("admin"))
+        .await
+        .assert_redirect_to("/rental?tab=akun");
+    app.assert_database_has("users", json!({"email":"dina@example.test","role":"admin"}))
+        .await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn staff_requires_a_branch_and_customers_have_none(app: Application) -> laravel::Result<()> {
+    let admin = admin().await?;
+    let mut input = new_account("staff");
+    for branch in [json!(null), json!(0)] {
+        input["branch"] = branch;
+        app.post("/admin/users")
+            .acting_as(&admin)
+            .json(input.clone())
+            .await
+            .assert_invalid(&["branch"]);
+    }
+    input["branch"] = json!(product("ruang").await?.branch_id);
+    input["role"] = json!("customer");
+    input["password_confirmation"] = json!("mismatch");
+    app.post("/admin/users")
+        .acting_as(&admin)
+        .json(input.clone())
+        .await
+        .assert_invalid(&["password"]);
+    input["password_confirmation"] = input["password"].clone();
+    app.post("/admin/users")
+        .acting_as(&admin)
+        .json(input)
+        .await
+        .assert_redirect_to("/rental?tab=akun");
+    app.assert_database_has(
+        "users",
+        json!({"email":"dina@example.test","role":"customer","staff_branch_id":null}),
+    )
+    .await;
+    Ok(())
+}
+
 #[laravel::test]
 async fn business_center_scopes_members_and_inventory(app: Application) -> laravel::Result<()> {
     let member = User::factory().create().await?;

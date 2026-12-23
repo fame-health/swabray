@@ -12,5 +12,5 @@ pub use rental_catalog::{RentalBranch, RentalCategory, RentalVoucher};
 pub use rental_expense::RentalExpense;
 pub use rental_product::RentalProduct;
 pub use rental_qris_order::RentalQrisOrder;
-pub use user::{User, UserFactory};
+pub use user::{User, UserFactory, UserPolicy};
 pub mod chatbot;

@@ -170,6 +170,7 @@ export default function Dashboard({
             ? 'Pilih barang atau ruang untuk melanjutkan booking.'
             : 'Pilih cabang pengambilan untuk membuka katalognya.',
         'Pusat rental': 'Kelola layanan sewa.',
+        'Manajemen User': 'Kelola akun, peran, dan penempatan staf.',
         Finance: 'Pantau omzet, kas, dan pemeriksaan pembayaran.',
         Inventaris: 'Kelola harga, stok, dan kondisi barang.',
         Cabang: 'Pilih cabang untuk melihat barang yang tersedia dan lokasi pengambilan.',

@@ -56,6 +56,18 @@ test('customer overview explains rewards and links directly to requests and avai
     expect(html).not.toContain('Omzet sewa');
 });
 
+test('only managers see the user management shortcut and account form button', () => {
+    for (const role of ['admin', 'super_admin'] as const) {
+        expect(render(role, 'ringkasan', {})).toContain('aria-label="Manajemen User"');
+        expect(render(role, 'akun', {})).toContain('Tambah akun');
+    }
+    for (const role of ['staff', 'customer'] as const) {
+        const html = render(role, 'akun', {});
+        expect(html).not.toContain('Manajemen User');
+        expect(html).not.toContain('Tambah akun');
+    }
+});
+
 test('admin overview ranks the full catalog but only renders the first eight results', () => {
     const products = Array.from({ length: 101 }, (_, i) => ({
         id: i + 1,

@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { formatTime, money, today } from './catalog';
 import { roleLabels } from '../layouts/DashboardLayout';
@@ -193,8 +193,86 @@ export function Offers({ branches, data }: Pick<RentalProps, 'branches' | 'data'
 }
 
 type Accounts = Pick<RentalProps, 'branches' | 'account'>;
+
+function MemberAccess({ account, branches, member }: Accounts & { member?: Member }) {
+    const [role, setRole] = useState(member?.role ?? 'staff');
+    return (
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+            <label>
+                Peran
+                <select
+                    name={member ? 'action' : 'role'}
+                    value={role}
+                    onChange={(e) => setRole(e.target.value as Member['role'])}
+                    className={field}
+                >
+                    <option value="staff">Staf (pegawai)</option>
+                    <option value="customer">Pelanggan</option>
+                    {account.role === 'super_admin' && <option value="admin">Admin</option>}
+                </select>
+            </label>
+            {role === 'staff' && (
+                <label className="min-w-0">
+                    Cabang staf
+                    <select name="branch" required defaultValue={member?.staff_branch_id ?? ''} className={field}>
+                        <option value="">Pilih cabang</option>
+                        {branches.map((b) => (
+                            <option key={b.id} value={b.id}>
+                                {b.name}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+            )}
+        </div>
+    );
+}
+
+function NewMember({ account, branches, close }: Accounts & { close: () => void }) {
+    return (
+        <Dialog title="Tambah akun" onClose={close}>
+            <Action url="/admin/users" label="Buat akun" onDone={close}>
+                <label>
+                    Nama lengkap
+                    <input name="name" className={field} required maxLength={80} autoComplete="off" />
+                </label>
+                <label>
+                    Alamat email
+                    <input name="email" type="email" className={field} required maxLength={255} autoComplete="off" />
+                </label>
+                <MemberAccess account={account} branches={branches} />
+                <label>
+                    Kata sandi
+                    <input
+                        name="password"
+                        type="password"
+                        className={field}
+                        autoComplete="new-password"
+                        required
+                        minLength={8}
+                        aria-describedby="account-password-help"
+                    />
+                </label>
+                <p id="account-password-help" className="text-xs leading-relaxed text-muted">
+                    Gunakan minimal 8 karakter dengan huruf besar, huruf kecil, angka, dan simbol.
+                </p>
+                <label>
+                    Ulangi kata sandi
+                    <input
+                        name="password_confirmation"
+                        type="password"
+                        className={field}
+                        autoComplete="new-password"
+                        required
+                        minLength={8}
+                    />
+                </label>
+            </Action>
+        </Dialog>
+    );
+}
+
 function MemberDetail({ m, account, branches, close }: Accounts & { m: Member; close: () => void }) {
-    const [role, setRole] = useState(m.role);
     const blocked = m.blocks?.some((b) => !b.until);
     const url = '/rental/members/' + m.id;
     return (
@@ -216,37 +294,7 @@ function MemberDetail({ m, account, branches, close }: Accounts & { m: Member; c
                             label="Perbarui akses"
                             confirm={'Perbarui akses untuk ' + m.name + '?'}
                         >
-                            <label>
-                                Peran
-                                <select
-                                    name="action"
-                                    value={role}
-                                    onChange={(e) => setRole(e.target.value as Member['role'])}
-                                    className={field}
-                                >
-                                    <option value="customer">Pelanggan</option>
-                                    <option value="staff">Staf</option>
-                                    {account.role === 'super_admin' && <option value="admin">Admin</option>}
-                                </select>
-                            </label>
-                            {role === 'staff' && (
-                                <label>
-                                    Penempatan staf
-                                    <select
-                                        name="branch"
-                                        required
-                                        defaultValue={m.staff_branch_id ?? ''}
-                                        className={field}
-                                    >
-                                        <option value="">Pilih cabang staf</option>
-                                        {branches.map((b) => (
-                                            <option key={b.id} value={b.id}>
-                                                {b.name}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </label>
-                            )}
+                            <MemberAccess account={account} branches={branches} member={m} />
                         </Action>
                     </details>
                 )}
@@ -295,18 +343,31 @@ function MemberDetail({ m, account, branches, close }: Accounts & { m: Member; c
 
 export function Members({ account, branches, data }: Accounts & Pick<RentalProps, 'data'>) {
     const [selected, select] = useState<Member | null>(null);
+    const [adding, setAdding] = useState(false);
+    const notice = usePage().flash.member_notice;
     return (
         <>
+            {typeof notice === 'string' && (
+                <p role="status" className="flex items-center gap-2 text-sm font-semibold wrap-anywhere text-lime">
+                    <Icon name="check" className="size-4 shrink-0" /> {notice}
+                </p>
+            )}
             <RentalList
+                key={typeof notice === 'string' ? notice : 'members'}
                 rows={data.members}
                 title="Akun pengguna"
                 hint="Pilih akun untuk melihat peran, mengatur akses, atau meninjau riwayat blokir."
                 placeholder="Cari nama atau email"
                 filterLabel="Semua akun"
                 options={{ customer: 'Pelanggan', staff: 'Staf', admin: 'Admin', blocked: 'Diblokir' }}
+                action={
+                    <button type="button" className={primary} onClick={() => setAdding(true)}>
+                        <Icon name="plus" className="size-4" /> Tambah akun
+                    </button>
+                }
                 empty={
                     <Empty icon="user" title="Belum ada akun lain">
-                        Akun baru akan muncul di sini setelah mendaftar.
+                        Pilih Tambah akun untuk membuat akun staf atau pelanggan.
                     </Empty>
                 }
             >
@@ -338,6 +399,7 @@ export function Members({ account, branches, data }: Accounts & Pick<RentalProps
                     </button>
                 )}
             </RentalList>
+            {adding && <NewMember account={account} branches={branches} close={() => setAdding(false)} />}
             {selected && <MemberDetail m={selected} account={account} branches={branches} close={() => select(null)} />}
         </>
     );
